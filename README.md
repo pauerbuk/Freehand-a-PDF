@@ -23,7 +23,7 @@ Get the zip from the [latest release](https://github.com/pauerbuk/Freehand-a-PDF
 
 The app isn't notarized by Apple, because that requires a paid developer membership, so **macOS will refuse to open it the first time**. If you're happy to trust it, either:
 
-- try to open it, then go to **System Settings → Privacy & Security** and click **Open Anyway**; or
+- try to open it, then go to **System Settings → Privacy & Security** and click **Open Anyway** (on macOS 12 Monterey it's **System Preferences → Security & Privacy → General**); or
 - run this in Terminal, adjusting the path:
 
 ```bash
@@ -111,7 +111,7 @@ Non sovrascrive mai nulla: il file creato va accanto all'originale.
 
 Scarica lo zip dall'[ultima versione](https://github.com/pauerbuk/Freehand-a-PDF/releases/latest) e aprilo. È un'unica app per **processori Apple e Intel**, per **macOS 12 o successivi**.
 
-L'app non è autenticata da Apple, perché servirebbe un'iscrizione a pagamento, quindi **la prima volta macOS rifiuta di aprirla**. Se ti fidi, prova ad aprirla, poi vai in **Impostazioni di Sistema → Privacy e sicurezza** e clicca **Apri comunque**. In alternativa, nel Terminale:
+L'app non è autenticata da Apple, perché servirebbe un'iscrizione a pagamento, quindi **la prima volta macOS rifiuta di aprirla**. Se ti fidi, prova ad aprirla, poi vai in **Impostazioni di Sistema → Privacy e sicurezza** e clicca **Apri comunque** (su macOS 12 Monterey è **Preferenze di Sistema → Sicurezza e Privacy → Generali**). In alternativa, nel Terminale:
 
 ```bash
 xattr -dr com.apple.quarantine "/Applications/FreeHand a PDF.app"
