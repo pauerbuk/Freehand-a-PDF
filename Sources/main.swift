@@ -4,6 +4,8 @@
 import AppKit
 import ImageIO
 
+func L(_ text: String) -> String { NSLocalizedString(text, comment: "") }
+
 struct Outcome {
     let source: URL
     var pdf: URL? = nil
@@ -27,7 +29,7 @@ enum Converter {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
         guard let head = try? handle.read(upToCount: 1 << 20), !head.isEmpty else {
-            return FileKind(description: "un file vuoto (0 byte), senza alcun contenuto")
+            return FileKind(description: L("an empty file (0 bytes) with no content"))
         }
         func starts(_ bytes: [UInt8]) -> Bool { head.starts(with: bytes) }
         func contains(_ text: String) -> Bool { head.range(of: Data(text.utf8)) != nil }
@@ -36,36 +38,36 @@ enum Converter {
             if let source = CGImageSourceCreateWithURL(url as CFURL, nil),
                let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
                let w = props[kCGImagePropertyPixelWidth], let h = props[kCGImagePropertyPixelHeight] {
-                size = " (\(w) × \(h) pixel)"
+                size = String(format: L(" (%@ × %@ pixels)"), "\(w)", "\(h)")
             }
             return FileKind(description: name + size, extensions: extensions)
         }
         if starts(Array("%PDF".utf8)) {
             return contains("Adobe Illustrator") || contains("AIPrivateData")
-                ? FileKind(description: "un file di Illustrator compatibile con PDF", extensions: ["ai", "pdf"])
-                : FileKind(description: "un PDF", extensions: ["pdf"])
+                ? FileKind(description: L("a PDF-compatible Illustrator file"), extensions: ["ai", "pdf"])
+                : FileKind(description: L("a PDF"), extensions: ["pdf"])
         }
-        if starts([0x4D, 0x4D, 0x00, 0x2A]) || starts([0x49, 0x49, 0x2A, 0x00]) { return image("un'immagine TIFF", ["tif", "tiff"]) }
-        if starts([0xFF, 0xD8, 0xFF]) { return image("un'immagine JPEG", ["jpg", "jpeg"]) }
-        if starts([0x89, 0x50, 0x4E, 0x47]) { return image("un'immagine PNG", ["png"]) }
-        if starts(Array("GIF8".utf8)) { return image("un'immagine GIF", ["gif"]) }
-        if starts(Array("BM".utf8)) { return image("un'immagine BMP", ["bmp"]) }
-        if starts(Array("8BPS".utf8)) { return image("un file di Photoshop", ["psd", "psb"]) }
-        if starts([0xC5, 0xD0, 0xD3, 0xC6]) { return FileKind(description: "un file EPS con anteprima", extensions: ["eps"]) }
+        if starts([0x4D, 0x4D, 0x00, 0x2A]) || starts([0x49, 0x49, 0x2A, 0x00]) { return image(L("a TIFF image"), ["tif", "tiff"]) }
+        if starts([0xFF, 0xD8, 0xFF]) { return image(L("a JPEG image"), ["jpg", "jpeg"]) }
+        if starts([0x89, 0x50, 0x4E, 0x47]) { return image(L("a PNG image"), ["png"]) }
+        if starts(Array("GIF8".utf8)) { return image(L("a GIF image"), ["gif"]) }
+        if starts(Array("BM".utf8)) { return image(L("a BMP image"), ["bmp"]) }
+        if starts(Array("8BPS".utf8)) { return image(L("a Photoshop file"), ["psd", "psb"]) }
+        if starts([0xC5, 0xD0, 0xD3, 0xC6]) { return FileKind(description: L("an EPS file with a preview"), extensions: ["eps"]) }
         if starts(Array("%!".utf8)) {
-            if contains("Pen Path Export") { return FileKind(description: "un tracciato esportato da Photoshop (PostScript)", extensions: ["ai", "eps"]) }
-            if contains("Adobe Illustrator") { return FileKind(description: "un vecchio file di Illustrator (PostScript)", extensions: ["ai", "eps"]) }
-            if contains("EPSF") { return FileKind(description: "un file EPS", extensions: ["eps"]) }
-            return FileKind(description: "un file PostScript", extensions: ["ps", "eps"])
+            if contains("Pen Path Export") { return FileKind(description: L("a path exported from Photoshop (PostScript)"), extensions: ["ai", "eps"]) }
+            if contains("Adobe Illustrator") { return FileKind(description: L("an old Illustrator file (PostScript)"), extensions: ["ai", "eps"]) }
+            if contains("EPSF") { return FileKind(description: L("an EPS file"), extensions: ["eps"]) }
+            return FileKind(description: L("a PostScript file"), extensions: ["ps", "eps"])
         }
-        if starts(Array("FHD".utf8)) { return FileKind(description: "un file FreeHand di una versione che il programma non sa ancora leggere") }
-        if starts(Array("PK".utf8) + [0x03, 0x04]) { return FileKind(description: "un archivio ZIP o un documento Office recente", extensions: ["zip", "docx", "xlsx", "pptx"], ambiguous: true) }
-        if starts([0xD0, 0xCF, 0x11, 0xE0]) { return FileKind(description: "un vecchio documento Office", extensions: ["doc", "xls", "ppt"], ambiguous: true) }
-        if starts(Array("RIFF".utf8)), head.count > 11, head[8...10].elementsEqual("CDR".utf8) { return FileKind(description: "un file di CorelDRAW", extensions: ["cdr"]) }
-        if contains("<svg") { return FileKind(description: "un disegno SVG", extensions: ["svg"]) }
+        if starts(Array("FHD".utf8)) { return FileKind(description: L("a FreeHand file from a version this app can't read yet")) }
+        if starts(Array("PK".utf8) + [0x03, 0x04]) { return FileKind(description: L("a ZIP archive or a recent Office document"), extensions: ["zip", "docx", "xlsx", "pptx"], ambiguous: true) }
+        if starts([0xD0, 0xCF, 0x11, 0xE0]) { return FileKind(description: L("an old Office document"), extensions: ["doc", "xls", "ppt"], ambiguous: true) }
+        if starts(Array("RIFF".utf8)), head.count > 11, head[8...10].elementsEqual("CDR".utf8) { return FileKind(description: L("a CorelDRAW file"), extensions: ["cdr"]) }
+        if contains("<svg") { return FileKind(description: L("an SVG drawing"), extensions: ["svg"]) }
         let sample = head.prefix(4096)
         if !sample.contains(0), String(data: sample, encoding: .utf8) != nil || sample.allSatisfy({ $0 >= 9 && $0 < 0x80 }) {
-            return FileKind(description: "un file di testo")
+            return FileKind(description: L("a text file"))
         }
         return nil
     }
@@ -87,24 +89,24 @@ enum Converter {
     // Che cos'è il file; se serve, ne crea una copia con l'estensione giusta accanto all'originale.
     static func describe(_ source: URL, into outcome: inout Outcome) {
         guard let kind = identify(source) else {
-            outcome.error = "tipo di file non riconosciuto." + (finderCodes(source).map { " Codice Mac: \($0)." } ?? "")
+            outcome.error = L("unrecognized file type.") + (finderCodes(source).map { String(format: L(" Mac code: %@."), $0) } ?? "")
             return
         }
-        var text = kind.description.contains("FreeHand") ? "è \(kind.description)." : "è \(kind.description), non un file FreeHand."
+        var text = kind.description.contains("FreeHand") ? String(format: L("it's %@."), kind.description) : String(format: L("it's %@, not a FreeHand file."), kind.description)
         if let wanted = kind.extensions.first, !kind.ambiguous, source.pathExtension.isEmpty || wrongExtension(source, kind) {
             let fm = FileManager.default
             let exact = source.deletingPathExtension().appendingPathExtension(wanted)
             if fm.contentsEqual(atPath: source.path, andPath: exact.path) {
-                text += " La copia \(exact.lastPathComponent) c'è già."
+                text += String(format: L(" The copy %@ already exists."), exact.lastPathComponent)
                 outcome.copy = exact
             } else {
                 let dest = destination(for: source, extension: wanted)
                 do {
                     try fm.copyItem(at: source, to: dest)
-                    text += " Ho creato la copia \(dest.lastPathComponent), pronta da aprire."
+                    text += String(format: L(" Created the copy %@, ready to open."), dest.lastPathComponent)
                     outcome.copy = dest
                 } catch {
-                    text += " Non ho potuto creare la copia: controlla di poter scrivere in quella cartella."
+                    text += L(" Couldn't create the copy: check that you can write to that folder.")
                 }
             }
         }
@@ -182,7 +184,7 @@ enum Converter {
     static func convert(_ source: URL, includeHidden: Bool = false, toAI: Bool = false) -> Outcome {
         var outcome = Outcome(source: source)
         guard FileManager.default.fileExists(atPath: source.path) else {
-            outcome.error = "il file non si trova più."
+            outcome.error = L("the file is no longer there.")
             return outcome
         }
         guard isFreeHand(source) else {
@@ -209,15 +211,15 @@ enum Converter {
             watchdog.cancel()
             guard p.terminationStatus == 0,
                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                outcome.error = "il lettore si è interrotto: il file potrebbe essere danneggiato."
+                outcome.error = L("the reader stopped: the file may be damaged.")
                 return outcome
             }
             outcome.notes = json["notes"] as? [String] ?? []
             guard json["ok"] as? Bool == true else {
-                outcome.error = json["error"] as? String ?? "errore sconosciuto"
+                outcome.error = json["error"] as? String ?? L("unknown error")
                 return outcome
             }
-            let dest = destination(for: source, extension: toAI ? "ai" : "pdf", suffix: json["hiddenIncluded"] as? Bool == true ? " (con livelli nascosti)" : "")
+            let dest = destination(for: source, extension: toAI ? "ai" : "pdf", suffix: json["hiddenIncluded"] as? Bool == true ? L(" (with hidden layers)") : "")
             try fm.moveItem(at: pdf, to: dest)
             outcome.pdf = dest
         } catch {
@@ -256,8 +258,8 @@ final class DropView: NSView {
         panel.canChooseFiles = true
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = true
-        panel.message = "Scegli i file FreeHand da convertire, oppure una cartella"
-        panel.prompt = "Converti"
+        panel.message = L("Choose the FreeHand files to convert, or a folder")
+        panel.prompt = L("Convert")
         if panel.runModal() == .OK { onFiles?(panel.urls) }
     }
     override func draw(_ dirtyRect: NSRect) {
@@ -304,10 +306,10 @@ final class SearchController: NSObject, NSWindowDelegate, NSTableViewDataSource,
     private let table = NSTableView()
     private let status = NSTextField(labelWithString: "")
     private let spinner = NSProgressIndicator()
-    private let stopButton = NSButton(title: "Interrompi", target: nil, action: nil)
-    private let allButton = NSButton(title: "Seleziona tutti", target: nil, action: nil)
-    private let revealButton = NSButton(title: "Mostra nel Finder", target: nil, action: nil)
-    private let convertButton = NSButton(title: "Converti i selezionati", target: nil, action: nil)
+    private let stopButton = NSButton(title: L("Stop"), target: nil, action: nil)
+    private let allButton = NSButton(title: L("Select All"), target: nil, action: nil)
+    private let revealButton = NSButton(title: L("Show in Finder"), target: nil, action: nil)
+    private let convertButton = NSButton(title: L("Convert Selected"), target: nil, action: nil)
     private var items: [Found] = []
     private let lock = NSLock()
     private var stopRequested = false
@@ -325,7 +327,7 @@ final class SearchController: NSObject, NSWindowDelegate, NSTableViewDataSource,
         self.onClose = onClose
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 780, height: 500), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         super.init()
-        window.title = "File FreeHand in \(root.lastPathComponent)"
+        window.title = String(format: L("FreeHand files in %@"), root.lastPathComponent)
         window.minSize = NSSize(width: 620, height: 320)
         window.isReleasedWhenClosed = false
         window.delegate = self
@@ -337,7 +339,7 @@ final class SearchController: NSObject, NSWindowDelegate, NSTableViewDataSource,
 
     private func buildContent() {
         let content = window.contentView!
-        for (id, title, width) in [("name", "Nome", 190.0), ("folder", "Cartella", 230.0), ("date", "Modificato", 85.0), ("size", "Dimensione", 70.0), ("pdf", "Già fatti", 60.0)] {
+        for (id, title, width) in [("name", L("Name"), 190.0), ("folder", L("Folder"), 230.0), ("date", L("Modified"), 85.0), ("size", L("Size"), 70.0), ("pdf", L("Already done"), 60.0)] {
             let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(id))
             column.title = title
             column.width = CGFloat(width)
@@ -403,7 +405,7 @@ final class SearchController: NSObject, NSWindowDelegate, NSTableViewDataSource,
 
     private func start() {
         spinner.startAnimation(nil)
-        status.stringValue = "Cerco in \(root.path)…"
+        status.stringValue = String(format: L("Searching in %@…"), root.path)
         let root = self.root
         DispatchQueue.global(qos: .userInitiated).async { [self] in
             var last = Date.distantPast
@@ -414,7 +416,7 @@ final class SearchController: NSObject, NSWindowDelegate, NSTableViewDataSource,
                 last = Date()
                 let folder = url.deletingLastPathComponent().lastPathComponent
                 DispatchQueue.main.async {
-                    self.status.stringValue = "\(checked) file esaminati, \(self.items.count) FreeHand trovati. Sto guardando in: \(folder)"
+                    self.status.stringValue = String(format: L("%d files checked, %d FreeHand files found. Looking in: %@"), checked, self.items.count, folder)
                 }
             }, found: { url in
                 let item = Found(url: url, root: root)
@@ -426,8 +428,8 @@ final class SearchController: NSObject, NSWindowDelegate, NSTableViewDataSource,
             DispatchQueue.main.async {
                 self.spinner.stopAnimation(nil)
                 self.stopButton.isHidden = true
-                let what = self.stopped ? "Ricerca interrotta" : "Ricerca finita"
-                self.status.stringValue = ok ? "\(what): \(total) file esaminati, \(self.items.count) FreeHand trovati." : "Non riesco a leggere questa cartella."
+                let what = self.stopped ? L("Search stopped") : L("Search finished")
+                self.status.stringValue = ok ? String(format: L("%@: %d files checked, %d FreeHand files found."), what, total, self.items.count) : L("Can't read this folder.")
             }
         }
     }
@@ -435,7 +437,7 @@ final class SearchController: NSObject, NSWindowDelegate, NSTableViewDataSource,
     @objc private func stopSearch() {
         lock.lock(); stopRequested = true; lock.unlock()
         stopButton.isEnabled = false
-        status.stringValue = "Interrompo…"
+        status.stringValue = L("Stopping…")
     }
     @objc private func selectAll() { table.selectAll(nil) }
     private var selected: [Found] { table.selectedRowIndexes.map { items[$0] } }
@@ -455,11 +457,11 @@ final class SearchController: NSObject, NSWindowDelegate, NSTableViewDataSource,
         if !already.isEmpty {
             let kind = toAI ? ".ai" : "PDF"
             let alert = NSAlert()
-            alert.messageText = already.count == 1 ? "Un file ha già il suo \(kind)" : "\(already.count) file hanno già il loro \(kind)"
-            alert.informativeText = "Se li rifai, quelli esistenti non vengono toccati: i nuovi avranno un numero nel nome, come \"Nome (2)\"."
-            alert.addButton(withTitle: "Salta questi")
-            alert.addButton(withTitle: "Rifai anche questi")
-            alert.addButton(withTitle: "Annulla")
+            alert.messageText = already.count == 1 ? String(format: L("One file already has its %@"), kind) : String(format: L("%d files already have their %@"), already.count, kind)
+            alert.informativeText = L("If you redo them, the existing ones aren't touched: the new ones get a number in their name, like \"Name (2)\".")
+            alert.addButton(withTitle: L("Skip These"))
+            alert.addButton(withTitle: L("Redo These Too"))
+            alert.addButton(withTitle: L("Cancel"))
             switch alert.runModal() {
             case .alertFirstButtonReturn: chosen.removeAll(where: done)
             case .alertSecondButtonReturn: break
@@ -475,7 +477,7 @@ final class SearchController: NSObject, NSWindowDelegate, NSTableViewDataSource,
         let any = table.numberOfSelectedRows > 0
         revealButton.isEnabled = any
         convertButton.isEnabled = any
-        convertButton.title = any ? "Converti i selezionati (\(table.numberOfSelectedRows))" : "Converti i selezionati"
+        convertButton.title = any ? String(format: L("Convert Selected (%d)"), table.numberOfSelectedRows) : L("Convert Selected")
     }
 
     func numberOfRows(in tableView: NSTableView) -> Int { items.count }
@@ -524,14 +526,14 @@ final class SearchController: NSObject, NSWindowDelegate, NSTableViewDataSource,
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var window: NSWindow!
-    private let title = NSTextField(labelWithString: "Trascina qui i file FreeHand")
-    private let subtitle = NSTextField(labelWithString: "oppure clicca per sceglierli. Il file viene salvato accanto all'originale.")
+    private let title = NSTextField(labelWithString: L("Drop FreeHand files here"))
+    private let subtitle = NSTextField(labelWithString: L("or click to choose them. The new file is saved next to the original."))
     private let spinner = NSProgressIndicator()
     private let log = NSTextView()
-    private let reveal = NSButton(title: "Mostra nel Finder", target: nil, action: nil)
-    private let search = NSButton(title: "Cerca file FreeHand…", target: nil, action: nil)
+    private let reveal = NSButton(title: L("Show in Finder"), target: nil, action: nil)
+    private let search = NSButton(title: L("Search for FreeHand Files…"), target: nil, action: nil)
     private var searches: [SearchController] = []
-    private let hiddenLayers = NSButton(checkboxWithTitle: "Includi i livelli nascosti", target: nil, action: nil)
+    private let hiddenLayers = NSButton(checkboxWithTitle: L("Include hidden layers"), target: nil, action: nil)
     private let format = NSPopUpButton(frame: .zero, pullsDown: false)
     private let queue = DispatchQueue(label: "conversioni")
     private var pending = 0
@@ -558,9 +560,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let item = NSMenuItem()
         main.addItem(item)
         let menu = NSMenu()
-        menu.addItem(withTitle: "Cerca file FreeHand…", action: #selector(chooseSearchFolder), keyEquivalent: "f").target = self
+        menu.addItem(withTitle: L("About FreeHand a PDF"), action: #selector(showAbout), keyEquivalent: "").target = self
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Esci da FreeHand a PDF", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: L("Search for FreeHand Files…"), action: #selector(chooseSearchFolder), keyEquivalent: "f").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: L("Quit FreeHand a PDF"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.submenu = menu
         NSApp.mainMenu = main
     }
@@ -613,9 +617,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         format.selectItem(at: UserDefaults.standard.bool(forKey: "formatoAI") ? 1 : 0)
         format.target = self
         format.action = #selector(formatChanged)
-        format.toolTip = "Il formato .ai conserva i livelli di FreeHand, compresi quelli nascosti."
+        format.toolTip = L("The .ai format keeps FreeHand's layers, including hidden ones.")
         hiddenLayers.isEnabled = format.indexOfSelectedItem == 0
-        hiddenLayers.toolTip = "Disegna anche i livelli che in FreeHand erano nascosti. Il PDF si chiamerà \"Nome (con livelli nascosti).pdf\"."
+        hiddenLayers.toolTip = L("Also draws the layers that were hidden in FreeHand. The PDF will be called \"Name (with hidden layers).pdf\".")
 
         for v in [drop, scroll, reveal, search, hiddenLayers, format, stack] as [NSView] { v.translatesAutoresizingMaskIntoConstraints = false }
         content.addSubview(drop)
@@ -656,10 +660,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func updateStatus() {
         if pending > 0 {
-            subtitle.stringValue = "Converto \(done + 1) di \(total)…"
+            subtitle.stringValue = String(format: L("Converting %d of %d…"), done + 1, total)
             spinner.startAnimation(nil)
         } else {
-            subtitle.stringValue = "oppure clicca per sceglierli. Il file viene salvato accanto all'originale."
+            subtitle.stringValue = L("or click to choose them. The new file is saved next to the original.")
             spinner.stopAnimation(nil)
             total = 0
             done = 0
@@ -672,7 +676,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         queue.async {
             let files = Converter.expand(urls)
             DispatchQueue.main.async {
-                if files.isEmpty { self.append("✗ Nessun file da controllare in quello che hai trascinato.", color: .systemRed) }
+                if files.isEmpty { self.append(L("✗ Nothing to check in what you dropped."), color: .systemRed) }
                 self.pending += files.count
                 self.total += files.count
                 self.updateStatus()
@@ -698,7 +702,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             reveal.isEnabled = true
             for note in outcome.notes { append("   ⚠︎ \(note)", color: .systemOrange) }
         } else {
-            append("✗ \(name): \(outcome.error ?? "errore sconosciuto")", color: .systemRed)
+            append("✗ \(name): \(outcome.error ?? L("unknown error"))", color: .systemRed)
         }
         pending -= 1
         done += 1
@@ -706,6 +710,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func showInFinder() { NSWorkspace.shared.activateFileViewerSelecting(pdfs) }
+
+    @objc private func showAbout() {
+        let centered = NSMutableParagraphStyle()
+        centered.alignment = .center
+        let base: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.labelColor, .paragraphStyle: centered]
+        let credits = NSMutableAttributedString(string: L("Converts old FreeHand files to PDF or Illustrator (.ai), without FreeHand.") + "\n\n", attributes: base)
+        var link = base
+        link[.link] = URL(string: "https://github.com/pauerbuk/Freehand-a-PDF")
+        credits.append(NSAttributedString(string: "github.com/pauerbuk/Freehand-a-PDF", attributes: link))
+        credits.append(NSAttributedString(string: "\n\n" + L("Uses libfreehand, librevenge and lcms2. Mozilla Public License 2.0.") + "\n" + L("Not affiliated with Adobe. FreeHand and Illustrator are trademarks of Adobe."), attributes: base))
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
+    }
 
     @objc private func formatChanged() {
         UserDefaults.standard.set(format.indexOfSelectedItem == 1, forKey: "formatoAI")
@@ -721,8 +738,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
-        panel.message = "Scegli dove cercare: una cartella, un disco o il NAS. I file non vengono modificati."
-        panel.prompt = "Cerca"
+        panel.message = L("Choose where to search: a folder, a disk or a NAS. Files aren't changed.")
+        panel.prompt = L("Search")
         if panel.runModal() == .OK, let folder = panel.url { startSearch(folder) }
     }
 
@@ -743,7 +760,7 @@ let arguments = CommandLine.arguments
 if arguments.count == 3, arguments[1] == "--search" {
     var total = 0
     let ok = Converter.scan(URL(fileURLWithPath: arguments[2]), stopped: { false }, progress: { _, n in total = n }, found: { print($0.path); fflush(stdout) })
-    print(ok ? "--- esaminati \(total)" : "--- cartella non leggibile")
+    print(ok ? "--- checked \(total)" : "--- can't read this folder")
     exit(ok ? 0 : 1)
 }
 if arguments.count >= 4, arguments[1] == "--convert-one" {
@@ -754,9 +771,9 @@ if arguments.count >= 4, arguments[1] == "--convert-one" {
 }
 if let i = arguments.firstIndex(of: "--convert") {
     var failed = false
-    let includeHidden = arguments.contains("--livelli-nascosti")
+    let includeHidden = arguments.contains("--hidden-layers") || arguments.contains("--livelli-nascosti")
     let toAI = arguments.contains("--ai")
-    for file in Converter.expand(arguments[(i + 1)...].filter { !["--livelli-nascosti", "--ai"].contains($0) }.map { URL(fileURLWithPath: $0) }) {
+    for file in Converter.expand(arguments[(i + 1)...].filter { !["--hidden-layers", "--livelli-nascosti", "--ai"].contains($0) }.map { URL(fileURLWithPath: $0) }) {
         let outcome = Converter.convert(file, includeHidden: includeHidden, toAI: toAI)
         if let info = outcome.info {
             print("INFO \(file.path): \(info)")
@@ -764,7 +781,7 @@ if let i = arguments.firstIndex(of: "--convert") {
             print("OK  \(file.path) -> \(pdf.path)")
             for note in outcome.notes { print("    \(note)") }
         } else {
-            print("ERR \(file.path): \(outcome.error ?? "errore sconosciuto")")
+            print("ERR \(file.path): \(outcome.error ?? L("unknown error"))")
             failed = true
         }
     }

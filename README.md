@@ -32,7 +32,7 @@ xattr -dr com.apple.quarantine "/Applications/FreeHand a PDF.app"
 
 If you'd rather not, you can build it yourself from the source below.
 
-It has only been tested on Apple silicon with macOS 26, where the Intel version was also run through Rosetta and gave identical results. It has **not been tried on a real Intel Mac or on older macOS versions**: reports are welcome.
+Tested on Apple silicon with macOS 26, and version 1.0 on an Intel Mac mini (Late 2014) with macOS 12 Monterey. Other Macs and macOS versions in between haven't been tried: reports are welcome.
 
 ## Build
 
@@ -49,14 +49,14 @@ Drag `FreeHand a PDF.app` wherever you like. An app you build yourself opens wit
 
 ## Usage
 
-Drop files or folders on the window or on the app icon, or click the window to choose them. Use **Cerca file FreeHand…** to search a folder. The interface is in Italian.
+Drop files or folders on the window or on the app icon, or click the window to choose them. Use **Search for FreeHand Files…** to search a folder. The app follows your Mac's language: Italian if it's set to Italian, English otherwise.
 
 From Terminal:
 
 ```bash
 "build/FreeHand a PDF.app/Contents/MacOS/FreeHand a PDF" --convert file1 file2
 "build/FreeHand a PDF.app/Contents/MacOS/FreeHand a PDF" --convert --ai file1
-"build/FreeHand a PDF.app/Contents/MacOS/FreeHand a PDF" --convert --livelli-nascosti file1
+"build/FreeHand a PDF.app/Contents/MacOS/FreeHand a PDF" --convert --hidden-layers file1
 "build/FreeHand a PDF.app/Contents/MacOS/FreeHand a PDF" --search /path/to/folder
 ```
 
@@ -128,7 +128,7 @@ cd Freehand-a-PDF
 open build
 ```
 
-L'app è stata provata solo su processore Apple con macOS 26, dove anche la versione Intel, eseguita con Rosetta, dà risultati identici. Su un vero Mac Intel e sui macOS più vecchi non è ancora stata provata: le segnalazioni sono benvenute.
+L'app è stata provata su processore Apple con macOS 26 e, nella versione 1.0, su un Mac mini Intel (fine 2014) con macOS 12 Monterey. Gli altri Mac e le versioni intermedie di macOS non sono stati provati: le segnalazioni sono benvenute.
 
 **Limiti**
 

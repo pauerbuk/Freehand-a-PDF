@@ -19,6 +19,9 @@ namespace libfreehand { extern bool includeHiddenLayers; }
 
 namespace {
 
+NSString *L(NSString *text) { return [NSBundle.mainBundle localizedStringForKey:text value:nil table:nil]; }
+std::string T(NSString *text) { return L(text).UTF8String; }
+
 using librevenge::RVNGPropertyList;
 using librevenge::RVNGPropertyListVector;
 using librevenge::RVNGString;
@@ -89,7 +92,7 @@ public:
         ++layers;
         std::string v = visible ? "1" : "0";
         body += "%AI5_BeginLayer\n" + v + " 1 1 1 0 0 " + std::to_string(layers % 7) + " 79 128 255 0 50 Lb\n";
-        NSString *title = name.empty() ? [NSString stringWithFormat:@"Livello %d", layers] : @(name.c_str());
+        NSString *title = name.empty() ? [NSString stringWithFormat:L(@"Layer %d"), layers] : @(name.c_str());
         body += quoted(title) + " Ln\n0 A\n";
         open = true;
     }
@@ -230,10 +233,10 @@ public:
     void drawPolygon(const RVNGPropertyList &p) override { polyline(p, true); }
     void drawPolyline(const RVNGPropertyList &p) override { polyline(p, false); }
     void drawGraphicObject(const RVNGPropertyList &p) override {
-        if (ai) { warnings.insert("Le immagini incorporate non sono incluse nel file .ai."); return; }
+        if (ai) { warnings.insert(T(@"Embedded images aren't included in the .ai file.")); return; }
         if (!pdf) return;
         CGImageRef image = p["office:binary-data"] ? newImage(p["office:binary-data"]->getStr()) : nullptr;
-        if (!image) { warnings.insert("Immagine incorporata non leggibile: è stata omessa."); return; }
+        if (!image) { warnings.insert(T(@"Couldn't read an embedded image: it was left out.")); return; }
         double x = number(p, "svg:x") * PT, y = number(p, "svg:y") * PT, w = number(p, "svg:width") * PT, h = number(p, "svg:height") * PT;
         CGContextSaveGState(pdf);
         CGContextTranslateCTM(pdf, x + w / 2, y + h / 2);
@@ -307,9 +310,10 @@ public:
     // Non usati da libfreehand o senza effetto sul disegno.
     void setDocumentMetaData(const RVNGPropertyList &p) override {
         hiddenLayers = p["freehand:hidden-layers"] ? p["freehand:hidden-layers"]->getInt() : 0;
+        if (ai || hiddenLayers == 0) return;
         bool included = libfreehand::includeHiddenLayers;
-        if (hiddenLayers == 1) warnings.insert(included ? "Incluso un livello che in FreeHand era nascosto." : "Un livello nascosto in FreeHand non è incluso nel PDF.");
-        else if (hiddenLayers > 1) warnings.insert(included ? "Inclusi " + std::to_string(hiddenLayers) + " livelli che in FreeHand erano nascosti." : std::to_string(hiddenLayers) + " livelli nascosti in FreeHand non sono inclusi nel PDF.");
+        if (hiddenLayers == 1) warnings.insert(T(included ? @"Included one layer that was hidden in FreeHand." : @"One layer hidden in FreeHand isn't included in the PDF."));
+        else warnings.insert([NSString stringWithFormat:L(included ? @"Included %d layers that were hidden in FreeHand." : @"%d layers hidden in FreeHand aren't included in the PDF."), hiddenLayers].UTF8String);
     }
     void defineEmbeddedFont(const RVNGPropertyList &) override {}
     void startMasterPage(const RVNGPropertyList &) override {}
@@ -395,14 +399,14 @@ private:
             std::string color = text(style, "draw:fill-color");
             if (fill == "gradient") {
                 color = text(style, "draw:end-color");
-                warnings.insert("Le sfumature sono diventate colori pieni nel file .ai.");
+                warnings.insert(T(@"Gradients became solid colors in the .ai file."));
             } else if (fill == "bitmap") {
                 color = "#d9d9d9";
-                warnings.insert("I riempimenti a immagine sono diventati grigi nel file .ai.");
+                warnings.insert(T(@"Image fills became gray in the .ai file."));
             }
             out += AIWriter::cmyk(color, "k");
         }
-        if (style["draw:opacity"] || style["svg:stroke-opacity"]) warnings.insert("Le trasparenze non sono riprodotte nel file .ai.");
+        if (style["draw:opacity"] || style["svg:stroke-opacity"]) warnings.insert(T(@"Transparency isn't reproduced in the .ai file."));
         if (strokes) {
             double width = number(style, "svg:stroke-width") * PT;
             out += AIWriter::cmyk(text(style, "svg:stroke-color"), "K");
@@ -417,7 +421,7 @@ private:
             } else {
                 out += "[] 0 d\n";
             }
-            if (style["draw:marker-start-path"] || style["draw:marker-end-path"]) warnings.insert("Le punte di freccia non sono incluse nel file .ai.");
+            if (style["draw:marker-start-path"] || style["draw:marker-end-path"]) warnings.insert(T(@"Arrowheads aren't included in the .ai file."));
         }
         out += text(style, "svg:fill-rule") == "evenodd" ? "1 D\n" : "0 D\n";
         bool compound = parts.size() > 1;
@@ -514,7 +518,7 @@ private:
         CGContextFillPath(pdf);
         CGContextRestoreGState(pdf);
         CGColorRelease(color);
-        warnings.insert("Ombre riprodotte senza sfumatura.");
+        warnings.insert(T(@"Shadows were reproduced without blur."));
     }
 
     void addAndClip(CGPathRef path, bool evenOdd) {
@@ -578,13 +582,13 @@ private:
         addAndClip(path, evenOdd);
         CGRect box = CGPathGetPathBoundingBox(path);
         if (text(style, "librevenge:mime-type") == "image/svg+xml" || !style["draw:fill-image"]) {
-            warnings.insert("Riempimenti a mosaico sostituiti da un grigio chiaro.");
+            warnings.insert(T(@"Tile fills were replaced by light gray."));
             CGContextSetGrayFillColor(pdf, 0.85, 1);
             CGContextFillRect(pdf, box);
             return;
         }
         CGImageRef image = newImage(style["draw:fill-image"]->getStr());
-        if (!image) { warnings.insert("Riempimento a immagine non leggibile: è stato omesso."); return; }
+        if (!image) { warnings.insert(T(@"Couldn't read an image fill: it was left out.")); return; }
         double w = number(style, "draw:fill-image-width") * PT, h = number(style, "draw:fill-image-height") * PT;
         if (w <= 0) w = CGImageGetWidth(image);
         if (h <= 0) h = CGImageGetHeight(image);
@@ -676,7 +680,7 @@ private:
         CGContextClosePath(pdf);
         CGContextFillPath(pdf);
         CGContextRestoreGState(pdf);
-        warnings.insert("Punte di freccia ridisegnate con una forma generica.");
+        warnings.insert(T(@"Arrowheads were redrawn with a generic shape."));
     }
 
     NSFont *resolveFont(const std::string &requested, double size, bool bold, bool italic) {
@@ -933,7 +937,7 @@ public:
         }
         painter.endPage();
         painter.endDocument();
-        if (skipped) warnings.insert("Alcuni elementi del file non sono stati riconosciuti: il disegno può essere incompleto.");
+        if (skipped) warnings.insert(T(@"Some elements in the file weren't recognized: the drawing may be incomplete."));
         return true;
     }
 
@@ -1079,7 +1083,7 @@ private:
         s.insert("draw:stroke", "none");
         if (item.kind != Item::Line && item.fill && item.fill < records.size()) {
             const Record &r = records[item.fill];
-            if (r.type != 0x14b5) warnings.insert("Alcuni riempimenti speciali del vecchio formato sono stati resi con un colore pieno.");
+            if (r.type != 0x14b5) warnings.insert(T(@"Some special fills in the old format became solid colors."));
             s.insert("draw:fill", "solid");
             s.insert("draw:fill-color", colorOf(u16(r.offset + 12)).c_str());
         }
@@ -1178,7 +1182,7 @@ NSString *fontKeywords(const PDFPainter &painter) {
     if (painter.fontNotes.empty()) return nil;
     NSMutableArray *fonts = [NSMutableArray array];
     for (const std::string &f : painter.fontNotes) [fonts addObject:@(f.c_str())];
-    return [@"Font originali mancanti: " stringByAppendingString:[fonts componentsJoinedByString:@"; "]];
+    return [L(@"Missing original fonts: ") stringByAppendingString:[fonts componentsJoinedByString:@"; "]];
 }
 
 // Il primo passaggio scopre i font mancanti; il secondo li scrive nelle informazioni del documento,
@@ -1227,28 +1231,28 @@ FHConversion *FHConvertToPDF(NSString *input, NSString *output, BOOL includeHidd
         if (!fontNotes.empty()) {
             NSMutableArray *fonts = [NSMutableArray array];
             for (const std::string &f : fontNotes) [fonts addObject:@(f.c_str())];
-            [notes addObject:[@"Font non installati, sostituiti: " stringByAppendingString:[fonts componentsJoinedByString:@", "]]];
+            [notes addObject:[L(@"Fonts not installed, replaced: ") stringByAppendingString:[fonts componentsJoinedByString:@", "]]];
         }
         for (const std::string &w : warnings) [notes addObject:@(w.c_str())];
         result.notes = notes;
     };
     NSData *whole = [NSData dataWithContentsOfFile:input];
     if (whole && OldFreeHand::matches(whole)) {
-        [notes addObject:@"Formato FreeHand molto vecchio: lettura sperimentale, controlla il risultato."];
+        [notes addObject:L(@"Very old FreeHand format: experimental reading, check the result.")];
         bool ok = drawWithFontNames(output, [&](PDFPainter &painter) {
             OldFreeHand old(whole);
             return old.draw(painter, painter.warnings);
         }, fontNotes, warnings, hidden);
         collectNotes();
         if (ok) result.ok = YES;
-        else result.error = @"formato FreeHand molto vecchio: questo file non si è potuto leggere.";
+        else result.error = L(@"very old FreeHand format: this file couldn't be read.");
         return result;
     }
     try {
         {
             librevenge::RVNGFileStream stream(input.fileSystemRepresentation);
             if (!libfreehand::FreeHandDocument::isSupported(&stream)) {
-                result.error = @"non sembra un file FreeHand.";
+                result.error = L(@"this doesn't look like a FreeHand file.");
                 return result;
             }
         }
@@ -1258,15 +1262,15 @@ FHConversion *FHConvertToPDF(NSString *input, NSString *output, BOOL includeHidd
         }, fontNotes, warnings, hidden);
         collectNotes();
         if (!ok) {
-            result.error = @"il file è danneggiato o usa funzioni che il lettore non capisce.";
+            result.error = L(@"the file is damaged or uses features the reader doesn't understand.");
             return result;
         }
         result.ok = YES;
         result.includedHiddenLayers = includeHiddenLayers && hidden > 0;
     } catch (const std::exception &e) {
-        result.error = [@"errore durante la lettura: " stringByAppendingString:@(e.what())];
+        result.error = [L(@"error while reading: ") stringByAppendingString:@(e.what())];
     } catch (...) {
-        result.error = @"errore durante la lettura del file.";
+        result.error = L(@"error while reading the file.");
     }
     return result;
 }
@@ -1283,13 +1287,13 @@ FHConversion *FHConvertToAI(NSString *input, NSString *output) {
     NSMutableArray *notes = [NSMutableArray array];
     try {
         if (whole && OldFreeHand::matches(whole)) {
-            [notes addObject:@"Formato FreeHand molto vecchio: lettura sperimentale, controlla il risultato."];
+            [notes addObject:L(@"Very old FreeHand format: experimental reading, check the result.")];
             OldFreeHand old(whole);
             ok = old.draw(painter, painter.warnings);
         } else {
             librevenge::RVNGFileStream stream(input.fileSystemRepresentation);
             if (!libfreehand::FreeHandDocument::isSupported(&stream)) {
-                result.error = @"non sembra un file FreeHand.";
+                result.error = L(@"this doesn't look like a FreeHand file.");
                 return result;
             }
             ok = libfreehand::FreeHandDocument::parse(&stream, &painter);
@@ -1300,20 +1304,19 @@ FHConversion *FHConvertToAI(NSString *input, NSString *output) {
     if (!painter.fontNotes.empty()) {
         NSMutableArray *fonts = [NSMutableArray array];
         for (const std::string &f : painter.fontNotes) [fonts addObject:@(f.c_str())];
-        [notes addObject:[@"Font non installati, nomi originali conservati: " stringByAppendingString:[fonts componentsJoinedByString:@", "]]];
+        [notes addObject:[L(@"Fonts not installed, original names kept: ") stringByAppendingString:[fonts componentsJoinedByString:@", "]]];
     }
-    if (painter.hiddenLayers > 0) [notes addObject:[NSString stringWithFormat:@"%d livelli nascosti in FreeHand restano nascosti: si riaccendono dal pannello Livelli.", painter.hiddenLayers]];
-    for (const std::string &w : painter.warnings) {
-        if (w.find("ivell") == std::string::npos) [notes addObject:@(w.c_str())];
-    }
+    if (painter.hiddenLayers == 1) [notes addObject:L(@"One layer hidden in FreeHand stays hidden: turn it on from the Layers panel.")];
+    else if (painter.hiddenLayers > 1) [notes addObject:[NSString stringWithFormat:L(@"%d layers hidden in FreeHand stay hidden: turn them on from the Layers panel."), painter.hiddenLayers]];
+    for (const std::string &w : painter.warnings) [notes addObject:@(w.c_str())];
     result.notes = notes;
     if (!ok || !painter.drewPage) {
-        result.error = @"il file è danneggiato o usa funzioni che il lettore non capisce.";
+        result.error = L(@"the file is damaged or uses features the reader doesn't understand.");
         return result;
     }
     std::string title = input.lastPathComponent.stringByDeletingPathExtension.UTF8String ?: "";
     if (!writer.write(output, AIWriter::quoted(@(title.c_str())))) {
-        result.error = @"non sono riuscito a scrivere il file .ai.";
+        result.error = L(@"couldn't write the .ai file.");
         return result;
     }
     result.ok = YES;
